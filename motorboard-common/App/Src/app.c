@@ -170,6 +170,8 @@ void app_start() {
       // valid command
       velocity_setpoint = spi_command.velocity;
       motor_coast = false;
+
+      current_setpoint = fix_from_float(-0.3);
     }
   }
 }
@@ -184,11 +186,13 @@ void velocity_loop() {
   static fix32_t velocity_acc = FIX_FROM_FLOAT(0.0);
   static const fix32_t velocity_kp = FIX_FROM_FLOAT(1.65);
   static const fix32_t velocity_ki = FIX_FROM_FLOAT(0.0);
-  static const fix32_t I_MAX = FIX_FROM_FLOAT(2.0);
-  static const fix32_t I_MIN = FIX_FROM_FLOAT(-2.0);
+  static const fix32_t I_MAX = FIX_FROM_FLOAT(1.0);
+  static const fix32_t I_MIN = FIX_FROM_FLOAT(-1.0);
 
   velocity_update();
   velocity = velocity_get();
+
+  return;
 
   if (motor_coast == true) {
     velocity_acc = FIX_FROM_FLOAT(0.0);
@@ -206,14 +210,13 @@ void velocity_loop() {
 
 // 25kHz current loop
 void current_loop(fix32_t current_k) {
-
   static fix32_t current_acc = FIX_FROM_FLOAT(0.0);
-  static const fix32_t current_kp = FIX_FROM_FLOAT(0.004);
-  static const fix32_t current_ki = FIX_FROM_FLOAT(0.0000);
+  static const fix32_t current_kp = FIX_FROM_FLOAT(2.0);
+  static const fix32_t current_ki = FIX_FROM_FLOAT(0.1);
   static const fix32_t D_MAX = FIX_FROM_FLOAT(0.95);
   static const fix32_t D_MIN = FIX_FROM_FLOAT(-0.95);
-  static const fix32_t C_ACC_MAX = FIX_FROM_FLOAT(500.0);
-  static const fix32_t C_ACC_MIN = FIX_FROM_FLOAT(-500.0);
+  static const fix32_t C_ACC_MAX = FIX_FROM_FLOAT(5.0);
+  static const fix32_t C_ACC_MIN = FIX_FROM_FLOAT(-5.0);
 
   if (motor_coast == true) {
     current_acc = FIX_FROM_FLOAT(0.0);
@@ -258,19 +261,20 @@ void HALL_ISR() {
   // are we being commanded to brake?
 
   // current velocity is in the opposite direction of the commanded direction
-  bool motor_braking = false;
-  if (velocity < -20000 && motor_direction == MOTOR_FWD) {
-    motor_braking = true;
-  }
-  if (velocity > 20000 && motor_direction == MOTOR_REV) {
-    motor_braking = true;
-  }
+  // bool motor_braking = false;
+  // if (velocity < -20000 && motor_direction == MOTOR_FWD) {
+  //   motor_braking = true;
+  // }
+  // if (velocity > 20000 && motor_direction == MOTOR_REV) {
+  //   motor_braking = true;
+  // }
 
   if (motor_coast) {
     motor_set_phase_state(MOTOR_PHASE_FLOAT, MOTOR_PHASE_FLOAT,
                           MOTOR_PHASE_FLOAT);
-  } else if (motor_braking) {
-    motor_set_phase_state(MOTOR_PHASE_LOW, MOTOR_PHASE_LOW, MOTOR_PHASE_LOW);
+    // } else if (motor_braking) {
+    //   motor_set_phase_state(MOTOR_PHASE_LOW, MOTOR_PHASE_LOW,
+    //   MOTOR_PHASE_LOW);
   } else {
     enum motor_phase_state_t *motor_phases = (motor_direction == MOTOR_FWD)
                                                  ? phase_table_fwd[index]
