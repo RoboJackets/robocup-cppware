@@ -70,6 +70,7 @@ static volatile int32_t velocity_setpoint = 0;
 // current loop
 static volatile fix32_t current = 0;
 static volatile fix32_t current_setpoint = 0;
+static volatile motor_direction_t command_direction = MOTOR_FWD;
 static volatile fix32_t duty = 0;
 
 static volatile motor_direction_t motor_direction = MOTOR_FWD;
@@ -123,6 +124,7 @@ void app_start() {
   motor_adc_calibrate(adc_out.current);
 
   int32_t watchdog = 0;
+  int32_t tick = 0;
 
   spi_command_t spi_command;
   spi_status_t spi_response;
@@ -137,12 +139,6 @@ void app_start() {
     spi_response.duty_m = fix_to_int(fix_mul(duty, FIX_FROM_FLOAT(1000)));
     spi_response.motor_direction = motor_direction;
     spi_response.motor_coast = motor_coast;
-
-    // corrections for graphs
-    if (motor_direction == MOTOR_REV) {
-      spi_response.current_mA *= -1;
-      spi_response.duty_m *= -1;
-    }
 
     // full duplex: blocks until master clocks out 16 bytes
     HAL_StatusTypeDef st = HAL_SPI_TransmitReceive(
@@ -168,10 +164,17 @@ void app_start() {
     } else {
       watchdog = 0;
       // valid command
-      velocity_setpoint = spi_command.velocity;
+      tick++;
+      if (tick % 2000 < 500) {
+        velocity_setpoint = 100000;
+      } else if (tick % 2000 < 1000) {
+        velocity_setpoint = 0;
+      } else if (tick % 2000 < 1500) {
+        velocity_setpoint = -100000;
+      } else {
+        velocity_setpoint = 0;
+      }
       motor_coast = false;
-
-      current_setpoint = fix_from_float(-0.3);
     }
   }
 }
@@ -184,15 +187,18 @@ static volatile float temp_res = 0.0;
 // 4kHz velocity control loop
 void velocity_loop() {
   static fix32_t velocity_acc = FIX_FROM_FLOAT(0.0);
-  static const fix32_t velocity_kp = FIX_FROM_FLOAT(1.65);
-  static const fix32_t velocity_ki = FIX_FROM_FLOAT(0.0);
-  static const fix32_t I_MAX = FIX_FROM_FLOAT(1.0);
-  static const fix32_t I_MIN = FIX_FROM_FLOAT(-1.0);
+  static const fix32_t velocity_kp = FIX_FROM_FLOAT(4);
+  static const fix32_t velocity_kd = FIX_FROM_FLOAT(10);
+  static const fix32_t velocity_ki = FIX_FROM_FLOAT(0.1);
+  static const fix32_t I_MAX = FIX_FROM_FLOAT(2.0);
+  static const fix32_t I_MIN = FIX_FROM_FLOAT(0.0);
+  static const fix32_t V_ACC_MAX = FIX_FROM_FLOAT(2.0);
+  static const fix32_t V_ACC_MIN = FIX_FROM_FLOAT(-2.0);
+
+  static const fix32_t last_error = FIX_FROM_FLOAT(0.0);
 
   velocity_update();
   velocity = velocity_get();
-
-  return;
 
   if (motor_coast == true) {
     velocity_acc = FIX_FROM_FLOAT(0.0);
@@ -203,45 +209,57 @@ void velocity_loop() {
   fix32_t error = fix_sub(velocity_setpoint / 8, velocity / 8);
   velocity_acc = fix_add(velocity_acc, error);
 
+  velocity_acc = fix_clamp(velocity_acc, V_ACC_MIN, V_ACC_MAX);
+
   current_setpoint =
       fix_add(fix_mul(velocity_kp, error), fix_mul(velocity_ki, velocity_acc));
+  current_setpoint = fix_add(current_setpoint,
+                             fix_mul(velocity_kd, fix_sub(error, last_error)));
+
+  if (current_setpoint < 0) {
+    command_direction = MOTOR_REV;
+  } else {
+    command_direction = MOTOR_FWD;
+  }
+
+  current_setpoint = fix_abs(current_setpoint);
   current_setpoint = fix_clamp(current_setpoint, I_MIN, I_MAX);
 }
 
 // 25kHz current loop
 void current_loop(fix32_t current_k) {
   static fix32_t current_acc = FIX_FROM_FLOAT(0.0);
-  static const fix32_t current_kp = FIX_FROM_FLOAT(2.0);
+  static const fix32_t current_kp = FIX_FROM_FLOAT(1.5);
+  static const fix32_t current_kd = FIX_FROM_FLOAT(0.0);
   static const fix32_t current_ki = FIX_FROM_FLOAT(0.1);
-  static const fix32_t D_MAX = FIX_FROM_FLOAT(0.95);
-  static const fix32_t D_MIN = FIX_FROM_FLOAT(-0.95);
+  static const fix32_t DUTY_MAX = FIX_FROM_FLOAT(0.95);
+  static const fix32_t DUTY_MIN = FIX_FROM_FLOAT(0.0);
   static const fix32_t C_ACC_MAX = FIX_FROM_FLOAT(5.0);
-  static const fix32_t C_ACC_MIN = FIX_FROM_FLOAT(-5.0);
+  static const fix32_t C_ACC_MIN = FIX_FROM_FLOAT(0.0);
+
+  static fix32_t last_error = FIX_FROM_FLOAT(0.0);
 
   if (motor_coast == true) {
     current_acc = FIX_FROM_FLOAT(0.0);
     motor_set_duty_cycle_fix(FIX_FROM_FLOAT(0.0));
     return;
   }
-  if (current_setpoint < 0) {
-    motor_direction = MOTOR_REV;
-  } else {
-    motor_direction = MOTOR_FWD;
-  }
 
-  fix32_t error = fix_sub(fix_abs(current_setpoint), current_k);
+  motor_direction = command_direction;
+
+  fix32_t error = fix_sub(current_setpoint, current_k);
   fix32_t next_acc = fix_add(current_acc, error);
 
-  fix32_t duty_raw =
-      fix_add(fix_mul(current_kp, error), fix_mul(current_ki, current_acc));
+  fix32_t duty_raw = fix_add(fix_mul(current_kp, error),
+                             fix_mul(current_kd, fix_sub(error, last_error)));
+  duty_raw = fix_add(duty_raw, fix_mul(current_ki, current_acc));
 
-  duty = fix_clamp(duty_raw, D_MIN, D_MAX);
+  last_error = error;
+
+  duty = fix_clamp(duty_raw, DUTY_MIN, DUTY_MAX);
 
   // anti-windup for the integrator
-  if (duty_raw == duty || (duty_raw >= D_MAX && error < 0) ||
-      (duty_raw <= D_MIN && error > 0)) {
-    current_acc = fix_clamp(next_acc, C_ACC_MIN, C_ACC_MAX);
-  }
+  current_acc = fix_clamp(next_acc, C_ACC_MIN, C_ACC_MAX);
 
   motor_set_duty_cycle_fix(fix_abs(duty));
 
@@ -258,23 +276,9 @@ void HALL_ISR() {
   motor_hall_state_t halls = get_motor_hall_state();
   int8_t index = halls_to_index(halls);
 
-  // are we being commanded to brake?
-
-  // current velocity is in the opposite direction of the commanded direction
-  // bool motor_braking = false;
-  // if (velocity < -20000 && motor_direction == MOTOR_FWD) {
-  //   motor_braking = true;
-  // }
-  // if (velocity > 20000 && motor_direction == MOTOR_REV) {
-  //   motor_braking = true;
-  // }
-
   if (motor_coast) {
     motor_set_phase_state(MOTOR_PHASE_FLOAT, MOTOR_PHASE_FLOAT,
                           MOTOR_PHASE_FLOAT);
-    // } else if (motor_braking) {
-    //   motor_set_phase_state(MOTOR_PHASE_LOW, MOTOR_PHASE_LOW,
-    //   MOTOR_PHASE_LOW);
   } else {
     enum motor_phase_state_t *motor_phases = (motor_direction == MOTOR_FWD)
                                                  ? phase_table_fwd[index]
