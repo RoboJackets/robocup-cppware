@@ -164,16 +164,7 @@ void app_start() {
     } else {
       watchdog = 0;
       // valid command
-      tick++;
-      if (tick % 2000 < 500) {
-        velocity_setpoint = 100000;
-      } else if (tick % 2000 < 1000) {
-        velocity_setpoint = 0;
-      } else if (tick % 2000 < 1500) {
-        velocity_setpoint = -100000;
-      } else {
-        velocity_setpoint = 0;
-      }
+      velocity_setpoint = spi_command.velocity;
       motor_coast = false;
     }
   }
