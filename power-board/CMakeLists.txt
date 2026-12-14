@@ -49,7 +49,12 @@ pico_enable_stdio_usb(power-board 1)
 
 # Add the standard library to the build
 target_link_libraries(power-board
-        pico_stdlib)
+        pico_stdlib
+        hardware_gpio
+        hardware_adc
+        hardware_i2c
+        hardware_uart
+        )
 
 # Add the standard include files to the build
 target_include_directories(power-board PRIVATE

@@ -1,5 +1,8 @@
 #pragma once
 
+#include "hardware/i2c.h"
+#include "hardware/uart.h"
+
 /* configuration */
 
 /**
@@ -61,14 +64,17 @@ void panic();
 // I2C0 (temperature sense)
 #define I2C0_SCL_PIN 13
 #define I2C0_SDA_PIN 12
+#define I2C_TEMP i2c0
 
 // I2C1 (current sense)
 #define I2C1_SCL_PIN 35
 #define I2C1_SDA_PIN 38
+#define I2C_CURRENT i2c1
 
 // UART0 (to control board)
 #define UART0_TX_PIN 14
 #define UART0_RX_PIN 15
+#define UART_COMMAND uart0
 
 // Cooling System
 #define PWM_FAN_PIN 17
