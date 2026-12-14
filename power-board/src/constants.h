@@ -12,19 +12,19 @@
 // Number of battery cells
 #define BATT_NUM_CELLS 5
 
-// State of Charge table for high-performance LiPo (per cell)
-// Assumes each cell tops out at 4.25V
+// State of Charge table for standard LiPo (per cell)
 // Voltages in Volts, percent as a fraction (0.0 - 1.0)
-
-// FIXME: This table is a placeholder until actual values are measured.
+// TODO: Experimentally verify this using a real battery.
+// The below table was generated using data from
+// https://www.sciencedirect.com/science/article/pii/S2352340923006613
 #define SOC_POINTS 32
 const float BATT_SOC_VOLTS[SOC_POINTS] = {
-    3.30f,  3.45f,  3.50f,  3.55f,  3.59f,  3.62f,  3.67f,  3.69f,
-    3.71f,  3.725f, 3.74f,  3.755f, 3.77f,  3.785f, 3.80f,  3.815f,
-    3.83f,  3.86f,  3.88f,  3.90f,  3.925f, 3.95f,  3.975f, 4.00f,
-    4.025f, 4.05f,  4.075f, 4.10f,  4.125f, 4.15f,  4.20f,  4.25f};
+    3.30f, 3.37f,  3.425f, 3.47f,  3.535f, 3.57f,  3.60f,  3.63f,
+    3.66f, 3.715f, 3.78f,  3.795f, 3.81f,  3.825f, 3.83f,  3.835f,
+    3.84f, 3.845f, 3.85f,  3.86f,  3.87f,  3.885f, 3.915f, 3.955f,
+    4.05f, 4.13f,  4.14f,  4.155f, 4.16f,  4.17f,  4.185f, 4.20f};
 const float BATT_SOC_PERCENT[SOC_POINTS] = {
-    0.00f, 0.02f,  0.03f,  0.04f,  0.055f, 0.07f,  0.12f, 0.155f,
-    0.19f, 0.225f, 0.26f,  0.295f, 0.33f,  0.365f, 0.40f, 0.435f,
-    0.47f, 0.54f,  0.575f, 0.61f,  0.645f, 0.68f,  0.71f, 0.74f,
-    0.77f, 0.80f,  0.825f, 0.85f,  0.875f, 0.90f,  0.95f, 1.00f};
+    0.00f,  0.025f, 0.036f, 0.048f, 0.073f, 0.091f, 0.111f, 0.136f,
+    0.167f, 0.231f, 0.301f, 0.321f, 0.346f, 0.38f,  0.394f, 0.413f,
+    0.441f, 0.488f, 0.516f, 0.552f, 0.579f, 0.613f, 0.665f, 0.722f,
+    0.849f, 0.941f, 0.956f, 0.981f, 0.987f, 0.994f, 0.999f, 1.00f};
