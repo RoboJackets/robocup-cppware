@@ -28,3 +28,9 @@ const float BATT_SOC_PERCENT[SOC_POINTS] = {
     0.167f, 0.231f, 0.301f, 0.321f, 0.346f, 0.38f,  0.394f, 0.413f,
     0.441f, 0.488f, 0.516f, 0.552f, 0.579f, 0.613f, 0.665f, 0.722f,
     0.849f, 0.941f, 0.956f, 0.981f, 0.987f, 0.994f, 0.999f, 1.00f};
+
+/* Current Sense */
+
+// Size of shunt resistor
+#define CURRENT_SHUNT_OHM 0.0015f // 1.5 mOhm
+#define CURRENT_MAX_VALUE 35.0f

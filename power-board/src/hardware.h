@@ -43,6 +43,9 @@ void panic();
 #define OK_VBATT_PIN 34
 #define OK_12V_PIN 23
 
+// Current Sense Alert
+#define INT_CURRENT_PIN 39
+
 // Battery balance leads (gpio pins)
 #define BATT_CELL0_PIN 40
 #define BATT_CELL1_PIN 41

@@ -40,6 +40,7 @@ src/main.cpp
 src/hardware.cpp
 
 src/drivers/battery.cpp
+src/drivers/ina226.cpp
 src/drivers/lm75.cpp
 )
 
