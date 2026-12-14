@@ -12,13 +12,12 @@ static const analog_constants_t DRIVE_MOTORBOARD_V1_ANALOG_CONSTANTS = {
     .oc_threshold = FIX_FROM_FLOAT(10.05f)};
 
 /* CONSTANTS FOR DRIBBLER MOTORBOARD V1 */
-// TODO: Fill this out when this board goes to production
 static const analog_constants_t DRIBBLER_MOTORBOARD_V1_ANALOG_CONSTANTS = {
-    .sense_gain = FIX_FROM_FLOAT(0.0f),
-    .sense_offset = FIX_FROM_FLOAT(0.0f),
-    .sense_range_low = FIX_FROM_FLOAT(0.0f),
-    .sense_range_high = FIX_FROM_FLOAT(0.0f),
-    .oc_threshold = FIX_FROM_FLOAT(0.0f)};
+    .sense_gain = FIX_FROM_FLOAT(16.6666f), // 60 mA/A
+    .sense_offset = FIX_FROM_FLOAT(1.65f),
+    .sense_range_low = FIX_FROM_FLOAT(-27.5f),
+    .sense_range_high = FIX_FROM_FLOAT(27.5f),
+    .oc_threshold = FIX_FROM_FLOAT(11.05f)};
 
 enum boardtype fetch_board_type(void) {
   uint8_t chipid_a = HAL_GPIO_ReadPin(CHIPID_A_GPIO_Port, CHIPID_A_Pin);
