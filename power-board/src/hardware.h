@@ -65,11 +65,13 @@ void panic();
 #define I2C0_SCL_PIN 13
 #define I2C0_SDA_PIN 12
 #define I2C_TEMP i2c0
+#define I2C_TEMP_ADDR 0x48
 
 // I2C1 (current sense)
 #define I2C1_SCL_PIN 35
 #define I2C1_SDA_PIN 38
 #define I2C_CURRENT i2c1
+#define I2C_CURRENT_ADDR 0x40
 
 // UART0 (to control board)
 #define UART0_TX_PIN 14

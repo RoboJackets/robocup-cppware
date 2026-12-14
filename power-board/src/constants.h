@@ -1,5 +1,7 @@
 #pragma once
 
+/* Battery Status Reader */
+
 // Battery balance leads scaling constants
 #define BATT_CELL0_DEFAULT_SCALE 1.55f
 #define BATT_CELL1_DEFAULT_SCALE 3.05f
