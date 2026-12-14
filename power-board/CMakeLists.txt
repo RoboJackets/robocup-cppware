@@ -38,6 +38,8 @@ pico_sdk_init()
 add_executable(power-board 
 src/main.cpp
 src/hardware.cpp
+
+src/drivers/battery.cpp
 )
 
 pico_set_program_name(power-board "power-board")
