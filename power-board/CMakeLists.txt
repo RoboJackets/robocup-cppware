@@ -35,7 +35,10 @@ pico_sdk_init()
 
 # Add executable. Default name is the project name, version 0.1
 
-add_executable(power-board main.cpp )
+add_executable(power-board 
+src/main.cpp
+src/hardware.cpp
+)
 
 pico_set_program_name(power-board "power-board")
 pico_set_program_version(power-board "0.1")
@@ -51,6 +54,7 @@ target_link_libraries(power-board
 # Add the standard include files to the build
 target_include_directories(power-board PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}
+        ${CMAKE_CURRENT_LIST_DIR}/src
 )
 
 pico_add_extra_outputs(power-board)
