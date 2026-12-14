@@ -5,6 +5,11 @@
 static constexpr float TEMP_MIN_C = -55.0f;
 static constexpr float TEMP_MAX_C = 125.0f;
 
+/* Power-on defaults of the set-point registers (datasheet Section 7.9):
+ * Tos POR state 0x5000 = 80 degC, Thyst POR state 0x4B00 = 75 degC */
+static constexpr float OS_DEFAULT_C = 80.0f;
+static constexpr float HYST_DEFAULT_C = 75.0f;
+
 /* Select a register via the pointer byte, then read `len` bytes from it. */
 bool LM75::read_reg(Register reg, uint8_t *data, size_t len) {
   uint8_t ptr = static_cast<uint8_t>(reg);
@@ -48,6 +53,19 @@ void LM75::write_temp_reg(Register reg, float temperature) {
       static_cast<uint8_t>(reg_val & 0xFF),
   };
   i2c_write_blocking(I2C_TEMP, I2C_TEMP_ADDR, transmission, sizeof(transmission), false);
+}
+
+bool LM75::detect() {
+  /* No ID register exists; a successful Config read means the device ACKed */
+  uint8_t config_reg;
+  return read_reg(Register::Config, &config_reg, 1);
+}
+
+void LM75::reset() {
+  /* rewrite the writable registers to POR defaults */
+  set_config(Config{}); /* Conf = 0x00: normal, comparator, OS low, queue 1 */
+  write_temp_reg(Register::Overtemp, OS_DEFAULT_C);   /* 0x5000 = 80 degC */
+  write_temp_reg(Register::Hysteresis, HYST_DEFAULT_C); /* 0x4B00 = 75 degC */
 }
 
 void LM75::set_config(const Config &config) {

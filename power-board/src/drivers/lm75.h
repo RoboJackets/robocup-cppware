@@ -4,7 +4,7 @@
 #include <cstddef>
 
 /**
- * @brief Driver for the LM75 temperature sensor on the I2C_TEMP bus.
+ * @brief Driver for the LM75A temperature sensor on the I2C_TEMP bus.
  *
  * All operations are static and blocking; the bus itself is initialized
  * by hardware_init().
@@ -31,6 +31,18 @@ public:
     OsMode os_mode = OsMode::Comparator;
     Mode mode = Mode::Normal;
   };
+
+  /**
+   * @brief Verify the LM75A is present on the bus.
+   * 
+   * @return True if an LM75 was detected
+   */
+  static bool detect();
+
+  /**
+   * @brief Reset the writable registers to their power-on defaults.
+   */
+  static void reset();
 
   /**
    * @brief Configure the LM75 sensor.
@@ -86,8 +98,8 @@ private:
   enum class Register : uint8_t {
     Temp = 0x00,
     Config = 0x01,
-    Overtemp = 0x02,
-    Hysteresis = 0x03
+    Hysteresis = 0x02,
+    Overtemp = 0x03   
   };
 
   /* Select a register via the pointer byte, then read `len` bytes from it. */
