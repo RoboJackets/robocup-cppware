@@ -1,0 +1,279 @@
+#include "rails.h"
+#include "constants.h"
+#include "drivers/ina226.h"
+#include "hardware.h"
+#include "hardware/gpio.h"
+#include "pico/stdlib.h"
+#include <stdio.h>
+
+bool Rails::_VBATT_enabled = false;
+bool Rails::_12V_enabled = false;
+
+void Rails::set_3_3V(bool enabled) {
+  // The 3.3V buck is behind the main load switch,
+  // so turning it on without first turning on the main load
+  // switch isn't a good idea.
+  if (!Rails::_VBATT_enabled && enabled) {
+    printf("3.3V rail: refusing to turn on, VBATT is off\n");
+    return;
+  }
+
+  gpio_put(IND_3_3V_PIN, enabled);
+  gpio_put(EN_3_3V_PIN, enabled);
+  printf("3.3V rail turned %s\n", enabled ? "on" : "off");
+}
+
+void Rails::set_5V(bool enabled) {
+  // The 5V buck is behind the main load switch,
+  // so turning it on without first turning on the main load
+  // switch isn't a good idea.
+  if (!Rails::_VBATT_enabled && enabled) {
+    printf("5V rail: refusing to turn on, VBATT is off\n");
+    return;
+  }
+
+  gpio_put(IND_5V_PIN, enabled);
+  gpio_put(EN_5V_PIN, enabled);
+  printf("5V rail turned %s\n", enabled ? "on" : "off");
+}
+
+void Rails::set_12V(bool enabled) {
+
+  // The 12V buck is behind the main load switch,
+  // so turning it on without first turning on the main load
+  // switch isn't a good idea.
+  if (!Rails::_VBATT_enabled && enabled) {
+    printf("12V rail: refusing to turn on, VBATT is off\n");
+    return;
+  }
+
+  // if we're already on don't go through the startup sequence
+  if (Rails::_12V_enabled && enabled) {
+    printf("12V rail: already on\n");
+    return;
+  }
+
+  // turn-off is simple
+  if (!enabled) {
+    gpio_put(IND_12V_PIN, false);
+    gpio_put(EN_12V_PIN, false);
+    Rails::_12V_enabled = false;
+    printf("12V rail turned off\n");
+    return;
+  }
+
+  // turn the buck on
+  gpio_put(IND_12V_PIN, true);
+  gpio_put(EN_12V_PIN, true);
+  printf("12V rail turning on, waiting for power ok\n");
+
+  // The 12V buck has a power_ok line,
+  // so we'll poll it during startup.
+  uint64_t start_time = time_us_64();
+  uint64_t timeout_thresh =
+      start_time + static_cast<uint64_t>(1'000'000 * TIMEOUT_12V_RAIL_SEC);
+
+  bool startup_success = false;
+  while (time_us_64() < timeout_thresh) {
+    if (gpio_get(OK_12V_PIN)) {
+      startup_success = true;
+      break;
+    }
+    sleep_us(10);
+  }
+
+  if (!startup_success) {
+    Rails::shutdown_hard();
+    critical_panic("12V Rail did not turn on in time!");
+  }
+
+  printf("12V rail turned on in %llu us\n",
+         (unsigned long long)(time_us_64() - start_time));
+
+  Rails::_12V_enabled = true;
+}
+
+void Rails::set_VBATT(bool enabled) {
+  // if we're already on don't go through the startup sequence
+  if (Rails::_VBATT_enabled && enabled) {
+    printf("VBATT rail: already on\n");
+    return;
+  }
+
+  // turn-off is simple
+  if (!enabled) {
+    // first, turn off all other rails
+    Rails::set_3_3V(false);
+    Rails::set_5V(false);
+    Rails::set_12V(false);
+
+    gpio_put(IND_VBATT_PIN, false);
+    gpio_put(EN_VBATT_PIN, false);
+    Rails::_VBATT_enabled = false;
+    printf("VBATT rail turned off\n");
+    return;
+  }
+
+  // The VBATT load switch has a power_ok line,
+  // so we'll poll it during startup.
+  // We'll also poll the current sensor to make sure
+  // nothing is amiss during the process.
+
+  // There's a couple situations we need to look out for:
+
+  /**
+   * 0. There is no voltage at VBATT
+   *
+   * This means that either our fuse has blown or the battery is not plugged in.
+   * This state is really only possible while being debugged (as MCU is powered
+   * off USB) so we don't want to hard abort here.
+   *
+   * In this case we soft abort.
+   */
+
+  /**
+   * 1. Current is flowing despite the load switch being off.
+   *
+   * This means that there is a physical failure of the load switch,
+   * and either the MOSFET or the load switch IC is damaged.
+   *
+   * In this case we hard abort.
+   */
+
+  /**
+   * 2. Too much current is flowing (over STARTUP_MAX_CURRENT)
+   * during the startup process
+   *
+   * Downstream boards on VBATT should start up cold with minimal current
+   * draw. (<100mA total). If this isn't happening, there is likely a fault with
+   * one or more of the downstream boards.
+   *
+   * In this case we hard abort
+   */
+
+  /**
+   * 3. We take too long to start up
+   *
+   * The load switch (TPS2491DGS) will take longer to start up
+   * if there's a fault condition, as it will try to automatically
+   * resolve the fault. If this goes on for too long we destroy the
+   * MOSFET and the load switch controller.
+   *
+   * In this case we hard abort.
+   */
+
+  // Turn off all other rails
+  Rails::set_3_3V(false);
+  Rails::set_5V(false);
+  Rails::set_12V(false);
+
+  // Look for case 0: VBATT is too low
+  if (INA226::read_bus_voltage() < STARTUP_MIN_VOLTAGE) {
+    printf("Battery voltage is too low for a safe startup! Aborting.\n");
+    return;
+  }
+
+  // Look for case 1: current is flowing despite the load switch being off
+  if (INA226::read_current() > STARTUP_OFF_CURRENT) {
+    Rails::shutdown_hard();
+    critical_panic("We have lost control of the load switch!");
+  }
+
+  // Startup sequence
+
+  // turn the load switch on
+  gpio_put(IND_VBATT_PIN, true);
+  gpio_put(EN_VBATT_PIN, true);
+  printf("VBATT load switch turning on, waiting for power ok\n");
+
+  uint64_t start_time = time_us_64();
+  uint64_t timeout_thresh =
+      start_time + static_cast<uint64_t>(1'000'000 * TIMEOUT_VBATT_RAIL_SEC);
+
+  bool startup_success = false;
+  while (time_us_64() < timeout_thresh) {
+
+    // are we done yet?
+    if (gpio_get(OK_VBATT_PIN)) {
+      startup_success = true;
+      break;
+    }
+
+    // poll the INA226 to monitor current
+    if (INA226::read_current() > STARTUP_MAX_CURRENT) {
+      Rails::shutdown_hard();
+      critical_panic("Load current on VBATT too high on startup! Is there a "
+                     "downstream hardware failure?");
+      return;
+    }
+  }
+
+  if (!startup_success) {
+    Rails::shutdown_hard();
+    critical_panic("Primary Load Switch did not turn on in time!");
+  }
+
+  printf("VBATT rail turned on in %llu us\n",
+         (unsigned long long)(time_us_64() - start_time));
+
+  Rails::_VBATT_enabled = true;
+}
+
+void Rails::startup_sequence() {
+  printf("Startup sequence starting\n");
+
+  // Turn on the primary load switch
+  Rails::set_VBATT(true);
+
+  // Wait a little and start the 12V line
+  sleep_ms(500);
+  Rails::set_12V(true);
+
+  // Wait a little and start the 5V buck
+  sleep_ms(500);
+  Rails::set_5V(true);
+
+  // Wait a little and start the 3.3V buck
+  sleep_ms(500);
+  Rails::set_3_3V(true);
+
+  printf("Startup sequence complete\n");
+}
+
+void Rails::shutdown_soft() {
+  printf("Soft shutdown starting\n");
+
+  // We assume that a graceful shutdown has already been
+  // asked of the control board.
+
+  // Turn off the 12V rail (dribbler only)
+  Rails::set_12V(false);
+  sleep_ms(500);
+
+  // Turn off 5V rail (non-essential perhipherals)
+  Rails::set_5V(false);
+  sleep_ms(500);
+
+  // Turn off the logic-level rails
+  Rails::set_3_3V(false);
+  sleep_ms(500);
+
+  // Turn off the main load switch
+  Rails::set_VBATT(false);
+
+  printf("Soft shutdown complete\n");
+}
+
+void Rails::shutdown_hard() {
+  printf("Hard shutdown starting\n");
+
+  // Turn off the main load switch ASAP
+  Rails::set_VBATT(false);
+
+  // Turn everything else off right after
+  Rails::set_12V(false);
+  Rails::set_5V(false);
+  Rails::set_3_3V(false);
+
+  printf("Hard shutdown complete\n");
+}
