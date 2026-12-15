@@ -1,6 +1,45 @@
 #include "hardware.h"
+#include "constants.h"
+#include "drivers/ina226.h"
+#include "drivers/lm75.h"
 #include "hardware/adc.h"
 #include "hardware/gpio.h"
+#include "pico/stdlib.h"
+#include <stdio.h>
+
+void panic() {
+  // flash SOS on IND_SYSTEM
+  static constexpr int32_t delay_unit = 100;
+
+  while (true) {
+
+    // S
+    for (int16_t i = 0; i < 3; i++) {
+      gpio_put(IND_SYSTEM_PIN, true);
+      sleep_ms(delay_unit);
+      gpio_put(IND_SYSTEM_PIN, false);
+      sleep_ms(delay_unit);
+    }
+
+    // O
+    for (int16_t i = 0; i < 3; i++) {
+      gpio_put(IND_SYSTEM_PIN, true);
+      sleep_ms(delay_unit * 2);
+      gpio_put(IND_SYSTEM_PIN, false);
+      sleep_ms(delay_unit * 2);
+    }
+
+    // S
+    for (int16_t i = 0; i < 3; i++) {
+      gpio_put(IND_SYSTEM_PIN, true);
+      sleep_ms(delay_unit);
+      gpio_put(IND_SYSTEM_PIN, false);
+      sleep_ms(delay_unit);
+    }
+
+    sleep_ms(delay_unit * 2);
+  }
+}
 
 static void hardware_gpio_init() {
 
@@ -98,6 +137,23 @@ static void hardware_uart_init() {
   gpio_set_function(UART0_RX_PIN, GPIO_FUNC_UART);
 }
 
+static void hardware_sensors_init() {
+  // Is the LM75 there?
+  if (!LM75::detect()) {
+    printf("Cannot find LM75!");
+    panic();
+  }
+
+  // Is the INA226 there?
+  if (!INA226::detect()) {
+    printf("Cannot find INA226!");
+    panic();
+  }
+
+  // try configuring the INA226
+  INA226::set_calibration(CURRENT_SHUNT_OHM, CURRENT_MAX_VALUE);
+}
+
 void hardware_init() {
   // initialize all GPIOs
   hardware_gpio_init();
@@ -110,4 +166,7 @@ void hardware_init() {
 
   // initialize UART (to control board)
   hardware_uart_init();
+
+  // initialize sensor drivers
+  hardware_sensors_init();
 }
