@@ -34,3 +34,11 @@ const float BATT_SOC_PERCENT[SOC_POINTS] = {
 // Size of shunt resistor
 #define CURRENT_SHUNT_OHM 0.0015f // 1.5 mOhm
 #define CURRENT_MAX_VALUE 35.0f
+
+/* Multicore FIFO messages */
+typedef enum FIFO_MESSAGE {
+  PING,     // Heartbeat for the watchdog
+  SHUTDOWN, // Shutdown signal. If either core receives this, they will
+            // start the shutdown sequence. This should only be called on
+            // critical errors
+};

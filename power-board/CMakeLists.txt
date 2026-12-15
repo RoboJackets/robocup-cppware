@@ -38,6 +38,9 @@ pico_sdk_init()
 add_executable(power-board 
 src/main.cpp
 src/hardware.cpp
+src/core0_main.cpp
+src/core1_main.cpp
+
 
 src/drivers/battery.cpp
 src/drivers/ina226.cpp
@@ -54,6 +57,7 @@ pico_enable_stdio_usb(power-board 1)
 # Add the standard library to the build
 target_link_libraries(power-board
         pico_stdlib
+        pico_multicore
         hardware_gpio
         hardware_adc
         hardware_i2c

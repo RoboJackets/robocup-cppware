@@ -4,14 +4,24 @@
 #include "drivers/lm75.h"
 #include "hardware/adc.h"
 #include "hardware/gpio.h"
+#include "pico/multicore.h"
 #include "pico/stdlib.h"
 #include <stdio.h>
 
-void panic() {
-  // flash SOS on IND_SYSTEM
+void critical_panic(const char *msg) {
+  // flash SOS on IND_SYSTEM and print msg before every SOS
   static constexpr int32_t delay_unit = 100;
 
+  // tell the other core to start its shutdown sequence. The FIFO is
+  // write-exclusive to this core, so the writable check guarantees the
+  // push won't block forever if the other core is unresponsive
+  if (multicore_fifo_wready()) {
+    multicore_fifo_push_blocking(static_cast<uint32_t>(SHUTDOWN));
+  }
+
   while (true) {
+
+    printf("%s\n", msg);
 
     // S
     for (int16_t i = 0; i < 3; i++) {
@@ -140,14 +150,12 @@ static void hardware_uart_init() {
 static void hardware_sensors_init() {
   // Is the LM75 there?
   if (!LM75::detect()) {
-    printf("Cannot find LM75!");
-    panic();
+    critical_panic("Cannot find LM75!");
   }
 
   // Is the INA226 there?
   if (!INA226::detect()) {
-    printf("Cannot find INA226!");
-    panic();
+    critical_panic("Cannot find INA226!");
   }
 
   // try configuring the INA226

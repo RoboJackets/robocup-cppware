@@ -11,10 +11,11 @@
 void hardware_init();
 
 /**
- * @brief Blink SOS on the system LED and busy-wait, indicating
- * @brief a critical error
+ * @brief Send a SHUTDOWN message to the other core via the FIFO, then
+ * @brief print @a msg and blink SOS on the system LED, busy-waiting and
+ * @brief repeating, indicating a critical error
  */
-void panic();
+void critical_panic(const char *msg);
 
 /* Pin Definitions */
 
