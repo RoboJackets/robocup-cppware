@@ -1,6 +1,6 @@
-#include "constants.h"
+#include "drivers/estop.h"
 #include "drivers/ina226.h"
-#include "drivers/lm75.h"
+#include "drivers/rails.h"
 #include "hardware.h"
 #include "hardware/gpio.h"
 #include "pico/stdlib.h"
@@ -8,4 +8,10 @@
 
 void core1_main() {
 
-};
+  EStop::init();
+
+  while (true) {
+
+    sleep_ms(1);
+  }
+}

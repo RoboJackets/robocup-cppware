@@ -1,5 +1,6 @@
 #include "rails.h"
 #include "constants.h"
+#include "drivers/estop.h"
 #include "drivers/ina226.h"
 #include "hardware.h"
 #include "hardware/gpio.h"
@@ -10,6 +11,12 @@ bool Rails::_VBATT_enabled = false;
 bool Rails::_12V_enabled = false;
 
 void Rails::set_3_3V(bool enabled) {
+  // Don't start any rail unless the estop is armed
+  if (enabled && !EStop::armed()) {
+    printf("3.3V rail: refusing to turn on, estop is not armed\n");
+    return;
+  }
+
   // The 3.3V buck is behind the main load switch,
   // so turning it on without first turning on the main load
   // switch isn't a good idea.
@@ -24,6 +31,12 @@ void Rails::set_3_3V(bool enabled) {
 }
 
 void Rails::set_5V(bool enabled) {
+  // Don't start any rail unless the estop is armed
+  if (enabled && !EStop::armed()) {
+    printf("5V rail: refusing to turn on, estop is not armed\n");
+    return;
+  }
+
   // The 5V buck is behind the main load switch,
   // so turning it on without first turning on the main load
   // switch isn't a good idea.
@@ -38,6 +51,12 @@ void Rails::set_5V(bool enabled) {
 }
 
 void Rails::set_12V(bool enabled) {
+
+  // Don't start any rail unless the estop is armed
+  if (enabled && !EStop::armed()) {
+    printf("12V rail: refusing to turn on, estop is not armed\n");
+    return;
+  }
 
   // The 12V buck is behind the main load switch,
   // so turning it on without first turning on the main load
@@ -94,6 +113,12 @@ void Rails::set_12V(bool enabled) {
 }
 
 void Rails::set_VBATT(bool enabled) {
+  // Don't start any rail unless the estop is armed
+  if (enabled && !EStop::armed()) {
+    printf("VBATT rail: refusing to turn on, estop is not armed\n");
+    return;
+  }
+
   // if we're already on don't go through the startup sequence
   if (Rails::_VBATT_enabled && enabled) {
     printf("VBATT rail: already on\n");
@@ -238,6 +263,7 @@ void Rails::set_VBATT(bool enabled) {
   Rails::_VBATT_enabled = true;
 }
 
+
 void Rails::startup_sequence() {
   printf("Startup sequence starting\n");
 
@@ -245,15 +271,15 @@ void Rails::startup_sequence() {
   Rails::set_VBATT(true);
 
   // Wait a little and start the 12V line
-  sleep_ms(500);
+  sleep_ms(200);
   Rails::set_12V(true);
 
   // Wait a little and start the 5V buck
-  sleep_ms(500);
+  sleep_ms(200);
   Rails::set_5V(true);
 
   // Wait a little and start the 3.3V buck
-  sleep_ms(500);
+  sleep_ms(200);
   Rails::set_3_3V(true);
 
   printf("Startup sequence complete\n");
@@ -267,15 +293,15 @@ void Rails::shutdown_soft() {
 
   // Turn off the 12V rail (dribbler only)
   Rails::set_12V(false);
-  sleep_ms(500);
+  sleep_ms(200);
 
   // Turn off 5V rail (non-essential perhipherals)
   Rails::set_5V(false);
-  sleep_ms(500);
+  sleep_ms(200);
 
   // Turn off the logic-level rails
   Rails::set_3_3V(false);
-  sleep_ms(500);
+  sleep_ms(200);
 
   // Turn off the main load switch
   Rails::set_VBATT(false);

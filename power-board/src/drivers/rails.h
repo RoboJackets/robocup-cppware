@@ -7,6 +7,25 @@
 class Rails {
 public:
   /**
+   * @brief Perform the standard startup sequence
+   *
+   */
+  static void startup_sequence();
+
+  /**
+   * @brief Perform a soft (controlled) shutdown
+   *
+   */
+  static void shutdown_soft();
+
+  /**
+   * @brief Perform a hard (emergency) shutdown
+   *
+   */
+  static void shutdown_hard();
+
+private:
+  /**
    * @brief Turn on/off the 3V3 rail
    *
    * @param enabled true for enable, false for disable
@@ -34,25 +53,6 @@ public:
    */
   static void set_VBATT(bool enabled);
 
-  /**
-   * @brief Perform the standard startup sequence
-   *
-   */
-  static void startup_sequence();
-
-  /**
-   * @brief Perform a soft (controlled) shutdown
-   *
-   */
-  static void shutdown_soft();
-
-  /**
-   * @brief Perform a hard (emergency) shutdown
-   *
-   */
-  static void shutdown_hard();
-
-private:
   /* Whether the VBATT rail is on. If not on, doesn't allow the other rails to
    * turn on*/
   static bool _VBATT_enabled;
