@@ -49,6 +49,9 @@ src/drivers/ina226.cpp
 src/drivers/lm75.cpp
 src/drivers/rails.cpp
 src/drivers/estop.cpp
+src/drivers/flashconfig.cpp
+
+src/lib/checksum.cpp
 )
 
 pico_set_program_name(power-board "power-board")
@@ -63,11 +66,13 @@ target_link_libraries(power-board
         pico_stdlib
         pico_multicore
         pico_sync
+        pico_flash
         hardware_gpio
         hardware_adc
         hardware_i2c
         hardware_uart
         hardware_pwm
+        hardware_flash
         )
 
 # Add the standard include files to the build

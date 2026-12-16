@@ -10,4 +10,4 @@
  * @param length length of buffer (bytes)
  * @return uint32_t CRC32 checksum
  */
-uint32_t checksum(uint8_t *buf, size_t length);
+uint32_t crc32(uint8_t *buf, size_t length);

@@ -75,8 +75,6 @@ pico_board_cmake_set(PICO_PLATFORM, rp2350)
 #endif
 
 // --- FLASH ---
-// TODO: Confirm the boot stage 2 and size match the flash populated on the
-// board.
 #define PICO_BOOT_STAGE2_CHOOSE_W25Q080 1
 
 #ifndef PICO_FLASH_SPI_CLKDIV

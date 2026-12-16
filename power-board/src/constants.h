@@ -79,3 +79,22 @@ enum FIFO_MESSAGE {
 
 // Software button debounce
 #define BTN_DEBOUNCE_US 200'000 // 200 ms
+
+/* Persistent config store */
+
+// Magic for the data block
+#define CONFIG_MAGIC 0x6263706E616D6970ULL // "pimanpcb"
+
+// How much of the top flash to put aside for the bootloader. Must be a multiple
+// of 4
+#define CONFIG_TOP_RESERVED_KB 4
+static_assert(CONFIG_TOP_RESERVED_KB % 4 == 0,
+              "Config offset must be a multiple of 4kB!");
+
+// Size of the each (identical) config block. Must be a multiple of 4
+#define CONFIG_SIZE_KB 4 // 4 kB
+static_assert(CONFIG_SIZE_KB % 4 == 0,
+              "Config sizes must be a multiple of 4kB!");
+
+// How many blocks to rotate through for wear leveling
+#define CONFIG_NUM_BLOCKS 4 // 4 rotating blocks

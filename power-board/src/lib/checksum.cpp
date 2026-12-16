@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-uint32_t checksum(uint8_t *buf, size_t length) {
+uint32_t crc32(uint8_t *buf, size_t length) {
   auto p = buf;
   uint32_t crc = 0;
   crc = ~crc;
