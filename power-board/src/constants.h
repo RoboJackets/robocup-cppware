@@ -50,7 +50,21 @@ const float BATT_SOC_PERCENT[SOC_POINTS] = {
 #define STARTUP_OFF_CURRENT 0.010f // 10 mA
 
 // Minimum allowed voltage to start up normally
-#define STARTUP_UVLO 18.5f // 18.5 V
+#define VBATT_UVLO 18.5f // 18.5 V
+
+// Maximum allowed continuous current
+#define CURRENT_CONT_MAX 20.0f // 20 A
+
+// Number of consecutive samples needed to count as continuous.
+#define CURRENT_CONT_SAMPLES 10
+
+// Maximum allowed instantaneous current
+#define CURRENT_INST_MAX 30.0f // 30 A
+
+/* I2C configuration */
+
+// Maximum time to wait for a single I2C transaction to complete
+#define I2C_TIMEOUT_US 2'000 // 2 ms (~87 bytes @ 400k )
 
 /* Multicore FIFO messages */
 enum FIFO_MESSAGE {

@@ -48,6 +48,7 @@ src/drivers/battery.cpp
 src/drivers/ina226.cpp
 src/drivers/lm75.cpp
 src/drivers/rails.cpp
+src/drivers/estop.cpp
 )
 
 pico_set_program_name(power-board "power-board")
@@ -61,6 +62,7 @@ pico_enable_stdio_usb(power-board 1)
 target_link_libraries(power-board
         pico_stdlib
         pico_multicore
+        pico_sync
         hardware_gpio
         hardware_adc
         hardware_i2c

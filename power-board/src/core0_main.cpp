@@ -8,7 +8,6 @@
 
 void core0_main() {
   while (true) {
-    printf("core0!");
     sleep_ms(1000);
   }
 };

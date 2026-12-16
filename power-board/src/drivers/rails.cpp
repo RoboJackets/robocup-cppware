@@ -355,4 +355,4 @@ void Rails::shutdown_hard() {
   printf("Hard shutdown complete\n");
 }
 
-bool Rails::is_UVLO(float voltage) { return voltage < STARTUP_UVLO; }
+bool Rails::is_UVLO(float voltage) { return voltage < VBATT_UVLO; }

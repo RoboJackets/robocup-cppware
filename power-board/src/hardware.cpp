@@ -111,6 +111,8 @@ static void hardware_gpio_init() {
   gpio_disable_pulls(OK_12V_PIN);
 
   // Switches
+  // no internal pulls: all switches have external pull-downs (100k) and are
+  // active high
   gpio_init(SW_POWER_PIN);
   gpio_set_dir(SW_POWER_PIN, GPIO_IN);
   gpio_disable_pulls(SW_POWER_PIN);
