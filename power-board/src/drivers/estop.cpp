@@ -13,6 +13,7 @@ void EStop::interrupt_handler(uint gpio, uint32_t events) {
 
   // is the estop engaged?
   if (events & (GPIO_IRQ_EDGE_RISE) && gpio == SW_ESTOP_PIN) {
+    // TODO: Perhaps make this flash quickly instead using a PWM instance
     gpio_put(IND_ESTOP_PIN, true);
     EStop::engaged = true;
   }

@@ -64,7 +64,7 @@ const float BATT_SOC_PERCENT[SOC_POINTS] = {
 /* I2C configuration */
 
 // Maximum time to wait for a single I2C transaction to complete
-#define I2C_TIMEOUT_US 2'000 // 2 ms (~87 bytes @ 400k )
+#define I2C_TIMEOUT_US 1'000 // 1 ms (>40 bytes @ 400k, plenty )
 
 /* Multicore FIFO messages */
 enum FIFO_MESSAGE {

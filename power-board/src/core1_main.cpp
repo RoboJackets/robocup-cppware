@@ -71,18 +71,6 @@ void core1_main() {
     system_current = INA226::read_current();
     system_voltage = INA226::read_bus_voltage();
 
-    // power is only used for logging
-    if (tick_freq(stat_tick, 4)) {
-      system_power = INA226::read_power();
-
-      uint64_t elapsed_us = time_us_64() - last_energy_update;
-      last_energy_update = time_us_64();
-
-      // we cast to double because elapsed_us might go over the float cap
-      double elapsed_s = (double)elapsed_us * 0.000001;
-      system_energy += system_power * elapsed_s; // W * s = J
-    }
-
     // If we're in ACTIVE, check UVLO and over-current
     if (state == CORE1_STATE::ACTIVE) {
       // over-current (continuous)
@@ -109,6 +97,19 @@ void core1_main() {
         Rails::shutdown_hard();
         critical_panic("Battery UVLO tripped!");
       }
+    }
+
+    // power is only used for logging
+    // this must come after the current and voltage reads to reduce time to kill
+    if (tick_freq(stat_tick, 4)) {
+      system_power = INA226::read_power();
+
+      uint64_t elapsed_us = time_us_64() - last_energy_update;
+      last_energy_update = time_us_64();
+
+      // we cast to double because elapsed_us might go over the float cap
+      double elapsed_s = (double)elapsed_us * 0.000001;
+      system_energy += system_power * elapsed_s; // W * s = J
     }
 
     // update statistics

@@ -169,10 +169,11 @@ static void hardware_sensors_init() {
   // try configuring the INA226
   INA226::set_calibration(CURRENT_SHUNT_OHM, CURRENT_MAX_VALUE);
 
-  // Configure the current sense to run faster so we can catch faults faster
+  // Configure the current/vbus sense to run faster so we can catch faults
+  // faster
   struct INA226::Config config = {.avg = INA226::Avg::Avg1,
                                   .vsh_ct = INA226::ConvTime::Us204,
-                                  .vbus_ct = INA226::ConvTime::Us1100,
+                                  .vbus_ct = INA226::ConvTime::Us332,
                                   .mode = INA226::Mode::ShuntBusContinuous};
 
   INA226::set_config(config);
