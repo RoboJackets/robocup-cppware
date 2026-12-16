@@ -2,15 +2,16 @@
 #include "constants.h"
 #include "pico/stdlib.h"
 #include <cinttypes>
+#include <cstddef>
 
-//FIXME: untested on real hardware!
+// FIXME: untested on real hardware!
 
-#define CONFIG_HEADER_SIZE 8 + 4 + 4 + 4
-#define CONFIG_BLOCK_SIZE CONFIG_SIZE_KB * 1024
-#define CONFIG_DATA_SIZE CONFIG_BLOCK_SIZE - CONFIG_HEADER_SIZE
+#define CONFIG_HEADER_SIZE (8 + 4 + 4 + 4)
+#define CONFIG_BLOCK_SIZE (CONFIG_SIZE_KB * 1024)
+#define CONFIG_DATA_SIZE (CONFIG_BLOCK_SIZE - CONFIG_HEADER_SIZE)
 #define CONFIG_BASE                                                            \
-  XIP_BASE + PICO_FLASH_SIZE_BYTES - CONFIG_TOP_RESERVED_KB * 1024 -           \
-      CONFIG_NUM_BLOCKS *CONFIG_BLOCK_SIZE
+  XIP_BASE + PICO_FLASH_SIZE_BYTES - (CONFIG_TOP_RESERVED_KB * 1024) -         \
+      (CONFIG_NUM_BLOCKS * CONFIG_BLOCK_SIZE)
 
 struct FlashConfigData {
   uint64_t magic;  // CONFIG_MAGIC
@@ -19,6 +20,14 @@ struct FlashConfigData {
   uint8_t data[CONFIG_DATA_SIZE]; // arbitrary data
   uint32_t checksum;              // CRC32 checksum of all of the above
 };
+
+// The on-flash layout must exactly match the struct: no padding, checksum last
+static_assert(CONFIG_DATA_SIZE % 4 == 0,
+              "Config data size must keep the checksum 4-byte aligned!");
+static_assert(sizeof(FlashConfigData) == CONFIG_BLOCK_SIZE,
+              "FlashConfigData must exactly fill one flash block!");
+static_assert(offsetof(FlashConfigData, checksum) == CONFIG_BLOCK_SIZE - 4,
+              "Checksum must be the last field of the block!");
 
 /**
  * @brief Helpers for reading and writing to persistent config in flash memory
@@ -37,7 +46,7 @@ public:
    *
    * @return true config was fetched successfully
    * @return false config fetch failed
-   */
+ */
   static bool read_config();
 
   /**
@@ -53,7 +62,7 @@ private:
   /**
    * @brief  read flash and find the idx of the most recent valid block.
    *
-   * @return int8_t* pointer to most recent valid block
+   * @return uint8_t* pointer to most recent valid block
    */
   static uint8_t *seek();
 
