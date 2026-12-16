@@ -51,9 +51,9 @@ public:
 
 private:
   /**
-   * @brief Interrupt handler. Bind to all edges of the estop switch
+   * @brief Interrupt handler. Bind to rising edge of the estop switch
    */
-  static void interrupt_handler(uint gpio, uint32_t events);
+  static void interrupt_handler();
 
   /**
    * @brief Whether the emergency stop interrupt was bound

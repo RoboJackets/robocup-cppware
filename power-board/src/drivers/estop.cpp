@@ -41,10 +41,10 @@ static void ind_flash_confirm() {
   }
 }
 
-void EStop::interrupt_handler(uint gpio, uint32_t events) {
-
-  // is the estop engaged?
-  if (events & (GPIO_IRQ_EDGE_RISE) && gpio == SW_ESTOP_PIN) {
+void EStop::interrupt_handler() {
+  uint32_t events = gpio_get_irq_event_mask(SW_ESTOP_PIN);
+  if (events) {
+    gpio_acknowledge_irq(SW_ESTOP_PIN, events);
     EStop::engaged = true;
     set_ind_flashing();
   }
@@ -78,8 +78,9 @@ void EStop::init() {
   }
   gpio_put(IND_ESTOP_PIN, false);
 
-  gpio_set_irq_enabled_with_callback(SW_ESTOP_PIN, GPIO_IRQ_EDGE_RISE, true,
-                                     EStop::interrupt_handler);
+  gpio_add_raw_irq_handler(SW_ESTOP_PIN, EStop::interrupt_handler);
+  gpio_set_irq_enabled(SW_ESTOP_PIN, GPIO_IRQ_EDGE_RISE, true);
+  irq_set_enabled(IO_IRQ_BANK0, true);
 
   EStop::initialized = true;
 
