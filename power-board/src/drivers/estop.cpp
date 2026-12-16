@@ -6,8 +6,8 @@
 #include "rails.h"
 #include <stdio.h>
 
-bool EStop::initialized = false;
-bool EStop::engaged = false;
+volatile bool EStop::initialized = false;
+volatile bool EStop::engaged = false;
 
 void EStop::interrupt_handler(uint gpio, uint32_t events) {
 
@@ -26,7 +26,7 @@ void EStop::init() {
   // Wait for estop to be engaged for the first time
   bool ind_state = false;
   while (!gpio_get(SW_ESTOP_PIN)) {
-    sleep_ms(100);
+    sleep_ms(250);
     gpio_put(IND_ESTOP_PIN, ind_state);
     ind_state = !ind_state;
   }
@@ -34,7 +34,7 @@ void EStop::init() {
 
   // Now wait for it to be disengaged.
   while (gpio_get(SW_ESTOP_PIN)) {
-    sleep_ms(100);
+    sleep_ms(250);
   }
   gpio_put(IND_ESTOP_PIN, false);
 
@@ -43,12 +43,30 @@ void EStop::init() {
 
   EStop::initialized = true;
 
-  // flash 3 times to indicate armed
+  // flash twice to indicate armed
   sleep_ms(100);
-  for (int32_t i = 0; i < 3; i++) {
+  for (int32_t i = 0; i < 2; i++) {
     gpio_put(IND_ESTOP_PIN, true);
-    sleep_ms(75);
+    sleep_ms(100);
     gpio_put(IND_ESTOP_PIN, false);
-    sleep_ms(75);
+    sleep_ms(100);
   }
+}
+
+/**
+ * @brief Sleep up to ms miliseconds, exiting early on estop
+ *
+ * @param ms length of time to sleep, in ms
+ * @return false if exited early due to estop
+ */
+bool EStop::sleep_safe_ms(uint64_t ms) {
+  uint64_t end = time_us_64() + ms * 1000;
+  while (time_us_64() < end) {
+    if (EStop::triggered()) {
+      return false;
+    } else {
+      sleep_ms(1);
+    }
+  }
+  return true;
 }

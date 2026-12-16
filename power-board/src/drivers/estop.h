@@ -41,6 +41,14 @@ public:
    */
   static bool triggered();
 
+  /**
+   * @brief Sleep up to ms miliseconds, exiting early on estop
+   *
+   * @param ms length of time to sleep, in ms
+   * @return false if exited early due to estop
+   */
+  static bool sleep_safe_ms(uint64_t ms);
+
 private:
   /**
    * @brief Interrupt handler. Bind to all edges of the estop switch
@@ -51,11 +59,11 @@ private:
    * @brief Whether the emergency stop interrupt was bound
    *
    */
-  static bool initialized;
+  static volatile bool initialized;
 
   /**
    * @brief Whether the emergency stop was engaged
    *
    */
-  static bool engaged;
+  static volatile bool engaged;
 };
