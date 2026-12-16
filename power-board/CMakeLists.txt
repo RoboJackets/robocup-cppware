@@ -2,8 +2,8 @@
 
 cmake_minimum_required(VERSION 3.13)
 
-set(CMAKE_C_STANDARD 11)
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_C_STANDARD 23)
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # Initialise pico_sdk from installed location
@@ -23,7 +23,9 @@ if (EXISTS ${picoVscode})
     include(${picoVscode})
 endif()
 # ====================================================================================
-set(PICO_BOARD pico2 CACHE STRING "Board type")
+set(PICO_BOARD_HEADER_DIRS ${CMAKE_CURRENT_LIST_DIR}/boards)
+set(PICO_BOARD power_board CACHE STRING "Board type")
+set(PICO_PLATFORM rp2350 CACHE STRING "Platform")   # if not set by header
 
 # Pull in Raspberry Pi Pico SDK (must be before project)
 include(pico_sdk_import.cmake)
@@ -45,6 +47,7 @@ src/core1_main.cpp
 src/drivers/battery.cpp
 src/drivers/ina226.cpp
 src/drivers/lm75.cpp
+src/drivers/rails.cpp
 )
 
 pico_set_program_name(power-board "power-board")

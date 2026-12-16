@@ -132,7 +132,15 @@ void Rails::set_VBATT(bool enabled) {
    */
 
   /**
-   * 1. Current is flowing despite the load switch being off.
+   * 1. OK_VBATT_PIN is asserted when we're off
+   *
+   * This means that the load switch controller is either damaged or missing.
+   *
+   * In this case we hard abort.
+   */
+
+  /**
+   * 2. Current is flowing despite the load switch being off.
    *
    * This means that there is a physical failure of the load switch,
    * and either the MOSFET or the load switch IC is damaged.
@@ -141,7 +149,7 @@ void Rails::set_VBATT(bool enabled) {
    */
 
   /**
-   * 2. Too much current is flowing (over STARTUP_MAX_CURRENT)
+   * 3. Too much current is flowing (over STARTUP_MAX_CURRENT)
    * during the startup process
    *
    * Downstream boards on VBATT should start up cold with minimal current
@@ -152,7 +160,7 @@ void Rails::set_VBATT(bool enabled) {
    */
 
   /**
-   * 3. We take too long to start up
+   * 4. We take too long to start up
    *
    * The load switch (TPS2491DGS) will take longer to start up
    * if there's a fault condition, as it will try to automatically
@@ -173,22 +181,33 @@ void Rails::set_VBATT(bool enabled) {
     return;
   }
 
-  // Look for case 1: current is flowing despite the load switch being off
+  // Look for case 1: OK_VBATT is already being asserted
+  if (gpio_get(OK_VBATT_PIN)) {
+    Rails::shutdown_hard();
+    critical_panic("The load switch is damaged or missing!");
+  }
+
+  // Look for case 2: current is flowing despite the load switch being off
+
   if (INA226::read_current() > STARTUP_OFF_CURRENT) {
     Rails::shutdown_hard();
+    printf("Triggered in A=%.3f\n", INA226::read_current());
     critical_panic("We have lost control of the load switch!");
   }
 
   // Startup sequence
+  // Do not change the order of operations here, as we need to minimize time
+  // to turn off VBATT if a fault is detected
 
   // turn the load switch on
-  gpio_put(IND_VBATT_PIN, true);
-  gpio_put(EN_VBATT_PIN, true);
   printf("VBATT load switch turning on, waiting for power ok\n");
 
   uint64_t start_time = time_us_64();
   uint64_t timeout_thresh =
       start_time + static_cast<uint64_t>(1'000'000 * TIMEOUT_VBATT_RAIL_SEC);
+
+  gpio_put(IND_VBATT_PIN, true);
+  gpio_put(EN_VBATT_PIN, true);
 
   bool startup_success = false;
   while (time_us_64() < timeout_thresh) {
@@ -265,7 +284,8 @@ void Rails::shutdown_soft() {
 }
 
 void Rails::shutdown_hard() {
-  printf("Hard shutdown starting\n");
+  // We deliberately don't do a printf here
+  // because we want to minimize time to VBATT off
 
   // Turn off the main load switch ASAP
   Rails::set_VBATT(false);

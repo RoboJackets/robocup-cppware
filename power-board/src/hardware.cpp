@@ -101,16 +101,22 @@ static void hardware_gpio_init() {
   gpio_put(EN_3_3V_PIN, false);
 
   // Rail OK lines
+  // no internal pulls: the PG lines are open-drain with external pull-ups,
+  // so the MCU must present a plain high-impedance input
   gpio_init(OK_VBATT_PIN);
   gpio_set_dir(OK_VBATT_PIN, GPIO_IN);
+  gpio_disable_pulls(OK_VBATT_PIN);
   gpio_init(OK_12V_PIN);
   gpio_set_dir(OK_12V_PIN, GPIO_IN);
+  gpio_disable_pulls(OK_12V_PIN);
 
   // Switches
   gpio_init(SW_POWER_PIN);
   gpio_set_dir(SW_POWER_PIN, GPIO_IN);
+  gpio_disable_pulls(SW_POWER_PIN);
   gpio_init(SW_ESTOP_PIN);
   gpio_set_dir(SW_ESTOP_PIN, GPIO_IN);
+  gpio_disable_pulls(SW_ESTOP_PIN);
 
   // Battery balance leads (BATT_CELL0-4) are ADC pins, configured in
   // hardware_adc_init
@@ -160,6 +166,14 @@ static void hardware_sensors_init() {
 
   // try configuring the INA226
   INA226::set_calibration(CURRENT_SHUNT_OHM, CURRENT_MAX_VALUE);
+
+  // Configure the current sense to run faster so we can catch faults faster
+  struct INA226::Config config = {.avg = INA226::Avg::Avg1,
+                                  .vsh_ct = INA226::ConvTime::Us204,
+                                  .vbus_ct = INA226::ConvTime::Us1100,
+                                  .mode = INA226::Mode::ShuntBusContinuous};
+
+  INA226::set_config(config);
 }
 
 void hardware_init() {

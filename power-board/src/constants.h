@@ -33,18 +33,18 @@ const float BATT_SOC_PERCENT[SOC_POINTS] = {
 
 // Size of shunt resistor
 #define CURRENT_SHUNT_OHM 0.0015f // 1.5 mOhm
-#define CURRENT_MAX_VALUE 35.0f   // 25 A
+#define CURRENT_MAX_VALUE 40.0f   // 40 A
 
 /* Rails configuration */
 
 // Maximum allowed timeout between rail enable and getting the OK
 // signal
 #define TIMEOUT_12V_RAIL_SEC 0.010f   // 10 ms
-#define TIMEOUT_VBATT_RAIL_SEC 0.010f // 10 ms
+#define TIMEOUT_VBATT_RAIL_SEC 0.030f // 30 ms
 
 // Maximum allowed current during the startup sequence
 // If this is exceeded, immediately critical_panic
-#define STARTUP_MAX_CURRENT 0.100f // 100 mA
+#define STARTUP_MAX_CURRENT 1.500f // 1.5 A
 
 // Maximum allowed quiscent current when the load switch is off
 #define STARTUP_OFF_CURRENT 0.010f // 10 mA
