@@ -67,6 +67,7 @@ target_link_libraries(power-board
         hardware_adc
         hardware_i2c
         hardware_uart
+        hardware_pwm
         )
 
 # Add the standard include files to the build

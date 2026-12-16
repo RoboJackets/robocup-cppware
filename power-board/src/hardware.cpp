@@ -10,7 +10,7 @@
 
 void critical_panic(const char *msg) {
   // flash SOS on IND_SYSTEM and print msg before every SOS
-  static constexpr int32_t delay_unit = 100;
+  static constexpr int32_t delay_unit = 75;
 
   // tell the other core to start its shutdown sequence. The FIFO is
   // write-exclusive to this core, so the writable check guarantees the
