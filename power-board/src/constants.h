@@ -50,7 +50,7 @@ const float BATT_SOC_PERCENT[SOC_POINTS] = {
 #define STARTUP_OFF_CURRENT 0.010f // 10 mA
 
 // Minimum allowed voltage to start up normally
-#define STARTUP_MIN_VOLTAGE 18.5f // 18.5 V
+#define STARTUP_UVLO 18.5f // 18.5 V
 
 /* Multicore FIFO messages */
 enum FIFO_MESSAGE {
@@ -59,3 +59,9 @@ enum FIFO_MESSAGE {
             // start the shutdown sequence. This should only be called on
             // critical errors
 };
+#define WATCHDOG_TIMEOUT_US 1000 // 1 ms
+
+/* User eXperience */
+
+// Software button debounce
+#define BTN_DEBOUNCE_US 200'000 // 200 ms

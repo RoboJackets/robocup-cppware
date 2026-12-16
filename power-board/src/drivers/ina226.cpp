@@ -1,4 +1,5 @@
 #include "ina226.h"
+#include "constants.h"
 #include "../hardware.h"
 #include "hardware/i2c.h"
 
@@ -22,10 +23,10 @@ bool INA226::read_reg(Register reg, uint8_t *data, size_t len) {
   uint8_t ptr = static_cast<uint8_t>(reg);
 
   /* nostop holds the bus, so the read follows with a restart, not a fresh start */
-  if (i2c_write_blocking(I2C_CURRENT, I2C_CURRENT_ADDR, &ptr, 1, true) != 1) {
+  if (i2c_write_timeout_us(I2C_CURRENT, I2C_CURRENT_ADDR, &ptr, 1, true, I2C_TIMEOUT_US) != 1) {
     return false;
   }
-  return i2c_read_blocking(I2C_CURRENT, I2C_CURRENT_ADDR, data, len, false) == static_cast<int>(len);
+  return i2c_read_timeout_us(I2C_CURRENT, I2C_CURRENT_ADDR, data, len, false, I2C_TIMEOUT_US) == static_cast<int>(len);
 }
 
 /* Write a 16-bit register value, MSB first. */
@@ -35,7 +36,7 @@ bool INA226::write_reg(Register reg, uint16_t value) {
       static_cast<uint8_t>(value >> 8),
       static_cast<uint8_t>(value & 0xFF),
   };
-  return i2c_write_blocking(I2C_CURRENT, I2C_CURRENT_ADDR, transmission, sizeof(transmission), false) == static_cast<int>(sizeof(transmission));
+  return i2c_write_timeout_us(I2C_CURRENT, I2C_CURRENT_ADDR, transmission, sizeof(transmission), false, I2C_TIMEOUT_US) == static_cast<int>(sizeof(transmission));
 }
 
 /* Read a 16-bit register (MSB first); 0 if the bus failed. */

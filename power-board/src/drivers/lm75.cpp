@@ -1,4 +1,5 @@
 #include "lm75.h"
+#include "constants.h"
 #include "../hardware.h"
 #include "hardware/i2c.h"
 
@@ -15,10 +16,10 @@ bool LM75::read_reg(Register reg, uint8_t *data, size_t len) {
   uint8_t ptr = static_cast<uint8_t>(reg);
 
   /* nostop holds the bus, so the read follows with a restart, not a fresh start */
-  if (i2c_write_blocking(I2C_TEMP, I2C_TEMP_ADDR, &ptr, 1, true) != 1) {
+  if (i2c_write_timeout_us(I2C_TEMP, I2C_TEMP_ADDR, &ptr, 1, true, I2C_TIMEOUT_US) != 1) {
     return false;
   }
-  return i2c_read_blocking(I2C_TEMP, I2C_TEMP_ADDR, data, len, false) == static_cast<int>(len);
+  return i2c_read_timeout_us(I2C_TEMP, I2C_TEMP_ADDR, data, len, false, I2C_TIMEOUT_US) == static_cast<int>(len);
 }
 
 /* Read a 16-bit temperature-format register (TEMP, OT, HYST) in degrees C.
@@ -52,7 +53,7 @@ void LM75::write_temp_reg(Register reg, float temperature) {
       static_cast<uint8_t>(reg_val >> 8),
       static_cast<uint8_t>(reg_val & 0xFF),
   };
-  i2c_write_blocking(I2C_TEMP, I2C_TEMP_ADDR, transmission, sizeof(transmission), false);
+  i2c_write_timeout_us(I2C_TEMP, I2C_TEMP_ADDR, transmission, sizeof(transmission), false, I2C_TIMEOUT_US);
 }
 
 bool LM75::detect() {
@@ -76,7 +77,7 @@ void LM75::set_config(const Config &config) {
   config_reg |= static_cast<uint8_t>(config.mode);
 
   uint8_t transmission[2] = {static_cast<uint8_t>(Register::Config), config_reg};
-  i2c_write_blocking(I2C_TEMP, I2C_TEMP_ADDR, transmission, sizeof(transmission), false);
+  i2c_write_timeout_us(I2C_TEMP, I2C_TEMP_ADDR, transmission, sizeof(transmission), false, I2C_TIMEOUT_US);
 }
 
 LM75::Config LM75::get_config() {
