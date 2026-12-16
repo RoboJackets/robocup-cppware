@@ -10,11 +10,11 @@
 bool Rails::_VBATT_enabled = false;
 bool Rails::_12V_enabled = false;
 
-void Rails::set_3_3V(bool enabled) {
+bool Rails::set_3_3V(bool enabled) {
   // Don't start any rail unless the estop is armed
   if (enabled && !EStop::armed()) {
     printf("3.3V rail: refusing to turn on, estop is not armed\n");
-    return;
+    return false;
   }
 
   // The 3.3V buck is behind the main load switch,
@@ -22,19 +22,20 @@ void Rails::set_3_3V(bool enabled) {
   // switch isn't a good idea.
   if (!Rails::_VBATT_enabled && enabled) {
     printf("3.3V rail: refusing to turn on, VBATT is off\n");
-    return;
+    return false;
   }
 
   gpio_put(IND_3_3V_PIN, enabled);
   gpio_put(EN_3_3V_PIN, enabled);
   printf("3.3V rail turned %s\n", enabled ? "on" : "off");
+  return true;
 }
 
-void Rails::set_5V(bool enabled) {
+bool Rails::set_5V(bool enabled) {
   // Don't start any rail unless the estop is armed
   if (enabled && !EStop::armed()) {
     printf("5V rail: refusing to turn on, estop is not armed\n");
-    return;
+    return false;
   }
 
   // The 5V buck is behind the main load switch,
@@ -42,20 +43,21 @@ void Rails::set_5V(bool enabled) {
   // switch isn't a good idea.
   if (!Rails::_VBATT_enabled && enabled) {
     printf("5V rail: refusing to turn on, VBATT is off\n");
-    return;
+    return false;
   }
 
   gpio_put(IND_5V_PIN, enabled);
   gpio_put(EN_5V_PIN, enabled);
   printf("5V rail turned %s\n", enabled ? "on" : "off");
+  return true;
 }
 
-void Rails::set_12V(bool enabled) {
+bool Rails::set_12V(bool enabled) {
 
   // Don't start any rail unless the estop is armed
   if (enabled && !EStop::armed()) {
     printf("12V rail: refusing to turn on, estop is not armed\n");
-    return;
+    return false;
   }
 
   // The 12V buck is behind the main load switch,
@@ -63,13 +65,13 @@ void Rails::set_12V(bool enabled) {
   // switch isn't a good idea.
   if (!Rails::_VBATT_enabled && enabled) {
     printf("12V rail: refusing to turn on, VBATT is off\n");
-    return;
+    return false;
   }
 
   // if we're already on don't go through the startup sequence
   if (Rails::_12V_enabled && enabled) {
     printf("12V rail: already on\n");
-    return;
+    return true;
   }
 
   // turn-off is simple
@@ -78,7 +80,7 @@ void Rails::set_12V(bool enabled) {
     gpio_put(EN_12V_PIN, false);
     Rails::_12V_enabled = false;
     printf("12V rail turned off\n");
-    return;
+    return true;
   }
 
   // turn the buck on
@@ -110,19 +112,20 @@ void Rails::set_12V(bool enabled) {
          (unsigned long long)(time_us_64() - start_time));
 
   Rails::_12V_enabled = true;
+  return true;
 }
 
-void Rails::set_VBATT(bool enabled) {
+bool Rails::set_VBATT(bool enabled) {
   // Don't start any rail unless the estop is armed
   if (enabled && !EStop::armed()) {
     printf("VBATT rail: refusing to turn on, estop is not armed\n");
-    return;
+    return false;
   }
 
   // if we're already on don't go through the startup sequence
   if (Rails::_VBATT_enabled && enabled) {
     printf("VBATT rail: already on\n");
-    return;
+    return true;
   }
 
   // turn-off is simple
@@ -136,7 +139,7 @@ void Rails::set_VBATT(bool enabled) {
     gpio_put(EN_VBATT_PIN, false);
     Rails::_VBATT_enabled = false;
     printf("VBATT rail turned off\n");
-    return;
+    return true;
   }
 
   // The VBATT load switch has a power_ok line,
@@ -201,9 +204,9 @@ void Rails::set_VBATT(bool enabled) {
   Rails::set_12V(false);
 
   // Look for case 0: VBATT is too low
-  if (INA226::read_bus_voltage() < STARTUP_MIN_VOLTAGE) {
+  if (Rails::is_UVLO(INA226::read_bus_voltage())) {
     printf("Battery voltage is too low for a safe startup! Aborting.\n");
-    return;
+    return false;
   }
 
   // Look for case 1: OK_VBATT is already being asserted
@@ -248,7 +251,6 @@ void Rails::set_VBATT(bool enabled) {
       Rails::shutdown_hard();
       critical_panic("Load current on VBATT too high on startup! Is there a "
                      "downstream hardware failure?");
-      return;
     }
   }
 
@@ -261,47 +263,76 @@ void Rails::set_VBATT(bool enabled) {
          (unsigned long long)(time_us_64() - start_time));
 
   Rails::_VBATT_enabled = true;
+  return true;
 }
 
-
-void Rails::startup_sequence() {
+bool Rails::startup_sequence() {
   printf("Startup sequence starting\n");
 
   // Turn on the primary load switch
-  Rails::set_VBATT(true);
+  // Bail early on failure: every downstream rail depends on VBATT, and the
+  // other refusal reasons (estop not armed) block them too.
+  if (!Rails::set_VBATT(true)) {
+    return false;
+  }
+
+  // All below EStop::sleep_safe_ms aborts the sequence on estop
+  // We will leave calling Rails::shutdown_hard() to the caller
 
   // Wait a little and start the 12V line
-  sleep_ms(200);
-  Rails::set_12V(true);
+  if (!EStop::sleep_safe_ms(200)) {
+    return false;
+  }
+  if (!Rails::set_12V(true)) {
+    return false;
+  }
 
   // Wait a little and start the 5V buck
-  sleep_ms(200);
-  Rails::set_5V(true);
+  if (!EStop::sleep_safe_ms(200)) {
+    return false;
+  }
+  if (!Rails::set_5V(true)) {
+    return false;
+  }
 
   // Wait a little and start the 3.3V buck
-  sleep_ms(200);
-  Rails::set_3_3V(true);
+  if (!EStop::sleep_safe_ms(200)) {
+    return false;
+  }
+  if (!Rails::set_3_3V(true)) {
+    return false;
+  }
 
   printf("Startup sequence complete\n");
+  return true;
 }
 
 void Rails::shutdown_soft() {
   printf("Soft shutdown starting\n");
 
   // We assume that a graceful shutdown has already been
-  // asked of the control board.
+  // asked of the control board and completed
+
+  // All below EStop::sleep_safe_ms aborts the sequence on estop
+  // We will leave calling Rails::shutdown_hard() to the caller
 
   // Turn off the 12V rail (dribbler only)
   Rails::set_12V(false);
-  sleep_ms(200);
+  if (!EStop::sleep_safe_ms(200)) {
+    return;
+  }
 
   // Turn off 5V rail (non-essential perhipherals)
   Rails::set_5V(false);
-  sleep_ms(200);
+  if (!EStop::sleep_safe_ms(200)) {
+    return;
+  }
 
   // Turn off the logic-level rails
   Rails::set_3_3V(false);
-  sleep_ms(200);
+  if (!EStop::sleep_safe_ms(200)) {
+    return;
+  }
 
   // Turn off the main load switch
   Rails::set_VBATT(false);
@@ -323,3 +354,5 @@ void Rails::shutdown_hard() {
 
   printf("Hard shutdown complete\n");
 }
+
+bool Rails::is_UVLO(float voltage) { return voltage < STARTUP_UVLO; }

@@ -9,8 +9,11 @@ public:
   /**
    * @brief Perform the standard startup sequence
    *
+   * @return true if all rails came up successfully, false if any rail refused
+   * to start. Note: critical errors hang on critical_panic() instead of
+   * returning.
    */
-  static void startup_sequence();
+  static bool startup_sequence();
 
   /**
    * @brief Perform a soft (controlled) shutdown
@@ -24,34 +27,52 @@ public:
    */
   static void shutdown_hard();
 
+  /**
+   * @brief Checks if the given bus voltage is under the UVLO.
+   *
+   */
+  static bool is_UVLO(float voltage);
+
 private:
   /**
    * @brief Turn on/off the 3V3 rail
    *
    * @param enabled true for enable, false for disable
+   * @return true if the rail was put in (or was already in) the requested
+   * state, false if the request was refused (e.g. estop not armed). Note:
+   * critical errors hang on critical_panic() instead of returning.
    */
-  static void set_3_3V(bool enabled);
+  static bool set_3_3V(bool enabled);
 
   /**
    * @brief Turn on/off the 5V rail
    *
    * @param enabled true for enable, false for disable
+   * @return true if the rail was put in (or was already in) the requested
+   * state, false if the request was refused (e.g. estop not armed). Note:
+   * critical errors hang on critical_panic() instead of returning.
    */
-  static void set_5V(bool enabled);
+  static bool set_5V(bool enabled);
 
   /**
    * @brief Turn on/off the 12V rail
    *
    * @param enabled true for enable, false for disable
+   * @return true if the rail was put in (or was already in) the requested
+   * state, false if the request was refused (e.g. estop not armed). Note:
+   * critical errors hang on critical_panic() instead of returning.
    */
-  static void set_12V(bool enabled);
+  static bool set_12V(bool enabled);
 
   /**
    * @brief Turn on/off the VBATT rail
    *
    * @param enabled true for enable, false for disable
+   * @return true if the rail was put in (or was already in) the requested
+   * state, false if the request was refused (e.g. estop not armed). Note:
+   * critical errors hang on critical_panic() instead of returning.
    */
-  static void set_VBATT(bool enabled);
+  static bool set_VBATT(bool enabled);
 
   /* Whether the VBATT rail is on. If not on, doesn't allow the other rails to
    * turn on*/
