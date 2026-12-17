@@ -9,6 +9,10 @@
  * All operations are static and blocking; the bus itself is initialized
  * by hardware_init(). Protocol details: INA226_I2C.md.
  *
+ * Register writes are retried a bounded number of times (they only run
+ * outside the timing-critical measurement path); measurement reads are
+ * single-attempt so the hot loop stays fast.
+ *
  * All device registers are volatile: call set_calibration()/set_config()
  * after every power-up. Current and power read 0 until set_calibration()
  * has been called (matching the device's uncalibrated behavior).
@@ -100,15 +104,18 @@ public:
 
   /**
    * @brief Reset all registers to their power-on defaults (RST bit).
+   *
+   * @return true if the RST write succeeded
    */
-  static void reset();
+  static bool reset();
 
   /**
    * @brief Configure conversion times, averaging, and operating mode.
    *
    * @param config Settings to write to the Configuration register
+   * @return true if the Configuration write succeeded
    */
-  static void set_config(const Config &config);
+  static bool set_config(const Config &config);
 
   /**
    * @brief Read the configuration from the Configuration register.
@@ -126,8 +133,10 @@ public:
    *
    * @param r_shunt_ohms Shunt resistance in ohms
    * @param max_current_a Maximum expected current in amperes
+   * @return true if the Calibration write succeeded; Current_LSB is only
+   * remembered on success (false for invalid parameters or bus failure)
    */
-  static void set_calibration(float r_shunt_ohms, float max_current_a);
+  static bool set_calibration(float r_shunt_ohms, float max_current_a);
 
   /**
    * @brief Read the bus voltage.
@@ -168,8 +177,9 @@ public:
    * power), then writes the Mask/Enable and Alert Limit registers.
    *
    * @param alert Alert function, threshold, polarity, and latching
+   * @return true if both the Mask/Enable and Alert Limit writes succeeded
    */
-  static void set_alert(const AlertConfig &alert);
+  static bool set_alert(const AlertConfig &alert);
 
   /**
    * @brief Read the Mask/Enable register status flags.
@@ -205,10 +215,11 @@ private:
   /* Current LSB remembered from set_calibration; 0 until calibrated */
   static float current_lsb_;
 
-  /* Select a register via the pointer byte, then read `len` bytes from it. */
+  /* Select a register via the pointer byte, then read `len` bytes from it.
+   * Single attempt: reads run every loop iteration in the hot path. */
   static bool read_reg(Register reg, uint8_t *data, size_t len);
 
-  /* Write a 16-bit register value, MSB first. */
+  /* Write a 16-bit register value, MSB first; bounded retry on failure. */
   static bool write_reg(Register reg, uint16_t value);
 
   /* Read a 16-bit register (MSB first); 0 if the bus failed. */

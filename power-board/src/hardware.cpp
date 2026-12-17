@@ -174,7 +174,9 @@ static void hardware_sensors_init() {
   }
 
   // try configuring the INA226
-  INA226::set_calibration(CURRENT_SHUNT_OHM, CURRENT_MAX_VALUE);
+  if (!INA226::set_calibration(CURRENT_SHUNT_OHM, CURRENT_MAX_VALUE)) {
+    critical_panic("INA226 calibration write failed!");
+  }
 
   // Configure the current/vbus sense to run faster so we can catch faults
   // faster
@@ -183,7 +185,11 @@ static void hardware_sensors_init() {
                                   .vbus_ct = INA226::ConvTime::Us204,
                                   .mode = INA226::Mode::ShuntBusContinuous};
 
-  INA226::set_config(config);
+  // without the fast conversion settings, UVLO detection would be slower
+  // than the brownout window, so a failed write is unrecoverable
+  if (!INA226::set_config(config)) {
+    critical_panic("INA226 config write failed!");
+  }
 }
 
 void hardware_init() {

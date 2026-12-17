@@ -66,6 +66,11 @@ const float BATT_SOC_PERCENT[SOC_POINTS] = {
 // Maximum time to wait for a single I2C transaction to complete
 #define I2C_TIMEOUT_US 1'000 // 1 ms (>40 bytes @ 400k, plenty )
 
+// Register write retries. Writes only happen outside the timing-critical
+// measurement path, so retrying is safe; transient bus glitches self-heal
+#define REG_WRITE_ATTEMPTS 3
+#define REG_WRITE_RETRY_PAUSE_US 1'000 // 1 ms pause between attempts
+
 /* Multicore FIFO messages */
 enum FIFO_MESSAGE {
   PING,     // Heartbeat for the watchdog

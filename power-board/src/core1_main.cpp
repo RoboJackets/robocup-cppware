@@ -38,22 +38,25 @@ RailStatistics rail_stat;
  * and turn the MOSFET completely off before the MCU browns out.
  */
 
-static void ina226_uvlo_enable() {
+static bool ina226_uvlo_enable() {
   INA226::AlertConfig config = {.function = INA226::AlertFunction::BusUnder,
                                 .limit = VBATT_UVLO,
                                 .conversion_ready = false,
                                 .polarity = INA226::AlertPolarity::Low,
                                 .latch = INA226::AlertLatch::Transparent};
-  INA226::set_alert(config);
+  return INA226::set_alert(config);
 }
 
-static void ina226_uvlo_disable() {
+/* Disarm the UVLO alert. Returns whether the writes landed; the panic-path
+ * callers ignore it (a stuck alert only re-runs the silent, idempotent
+ * shutdown_hard), but the POWER_DOWN transition checks it. */
+static bool ina226_uvlo_disable() {
   INA226::AlertConfig config = {.function = INA226::AlertFunction::None,
                                 .limit = 0.0f,
                                 .conversion_ready = false,
                                 .polarity = INA226::AlertPolarity::Low,
                                 .latch = INA226::AlertLatch::Transparent};
-  INA226::set_alert(config);
+  return INA226::set_alert(config);
 }
 
 static volatile bool uvlo_lockout = false;
@@ -114,7 +117,7 @@ void core1_main() {
   float system_power = 0.0f;
   float system_energy = 0.0f;
 
-  uint64_t last_energy_update = 0;
+  uint64_t last_energy_update = time_us_64();
   uint32_t cont_overcurrent_counter = 0;
 
   while (true) {
@@ -208,7 +211,13 @@ void core1_main() {
           } else if (state == CORE1_STATE::ACTIVE) {
             // If we're ACTIVE, move to power down
             state = CORE1_STATE::POWER_DOWN;
-            ina226_uvlo_disable();
+            if (!ina226_uvlo_disable()) {
+              // an armed alert would fire when VBATT collapses during the
+              // soft shutdown and falsely trip the UVLO lockout; cut power
+              // hard and report instead
+              Rails::shutdown_hard();
+              critical_panic("Failed to disarm UVLO alert!");
+            }
           }
         }
       }
@@ -226,7 +235,12 @@ void core1_main() {
       gpio_put(IND_SYSTEM_PIN, false);
       if (Rails::startup_sequence()) {
         state = CORE1_STATE::ACTIVE;
-        ina226_uvlo_enable();
+        if (!ina226_uvlo_enable()) {
+          // ACTIVE without the fast UVLO path can't survive the ~1ms
+          // brownout the alert exists to catch; cut power and report
+          Rails::shutdown_hard();
+          critical_panic("Failed to arm UVLO alert!");
+        }
       } else {
         // wait 1s to rate limit turn-on attempts
         EStop::sleep_safe_ms(1000);
