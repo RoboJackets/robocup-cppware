@@ -10,8 +10,62 @@
 #include "pico/sync.h"
 #include "statistics.h"
 
+/* Statistics */
 mutex rail_stat_lock;
 RailStatistics rail_stat;
+
+/* INA226 alerts */
+
+/**
+ * The INA226's alert pin lets us get an extremely fast response to an
+ * over/under current/voltage. However, we can only choose one of these triggers
+ * to send the interrupt.
+ *
+ * We're going to choose UVLO, as all other cases can be safely handled by the
+ * MCU in the ~10 ms (max) window it usually responds in.
+ *
+ * The failure mode we're covering is a bench power supply switching from CV to
+ * CC mode. In this case, the power supply rapidly drops voltage to maintain the
+ * specified current, often below the 3.3V the MCU needs to operate. The fall
+ * from VBATT UVLO (~18.5 V at time of writing) to 3.3V has been measured to be
+ * as fast as 1ms.
+ *
+ * In this time frame our normal UVLO logic can't react fast enough and the load
+ * switch gets stuck in a partially on state as the MCU browns out, blowing up
+ * the MOSFET.
+ *
+ * By using the alert pin with an interrupt, we can react much faster (<500us)
+ * and turn the MOSFET completely off before the MCU browns out.
+ */
+
+static void ina226_uvlo_enable() {
+  INA226::AlertConfig config = {.function = INA226::AlertFunction::BusUnder,
+                                .limit = VBATT_UVLO,
+                                .conversion_ready = false,
+                                .polarity = INA226::AlertPolarity::Low,
+                                .latch = INA226::AlertLatch::Transparent};
+  INA226::set_alert(config);
+}
+
+static void ina226_uvlo_disable() {
+  INA226::AlertConfig config = {.function = INA226::AlertFunction::None,
+                                .limit = 0.0f,
+                                .conversion_ready = false,
+                                .polarity = INA226::AlertPolarity::Low,
+                                .latch = INA226::AlertLatch::Transparent};
+  INA226::set_alert(config);
+}
+
+static volatile bool uvlo_lockout = false;
+
+static void ina226_interrupt_handler() {
+  uint32_t events = gpio_get_irq_event_mask(INT_CURRENT_PIN);
+  if (events) {
+    gpio_acknowledge_irq(INT_CURRENT_PIN, events);
+    Rails::shutdown_hard();
+    uvlo_lockout = true;
+  }
+}
 
 // helper for flashing every 500ms
 static inline bool flash_500() { return time_us_64() % 500'000 < 250'000; }
@@ -38,7 +92,14 @@ void core1_main() {
   rail_stat.system_energy = 0.0f;
   mutex_exit(&rail_stat_lock);
 
+  // wait for estop to be confirmed working
   EStop::init();
+
+  // bind the INA226 UVLO handler
+  gpio_add_raw_irq_handler(INT_CURRENT_PIN, ina226_interrupt_handler);
+  gpio_set_irq_enabled(INT_CURRENT_PIN, GPIO_IRQ_EDGE_FALL, true);
+  irq_set_enabled(IO_IRQ_BANK0, true);
+  ina226_uvlo_disable();
 
   // button
   uint64_t last_btn_edge = 0;
@@ -60,20 +121,26 @@ void core1_main() {
     stat_tick++;
 
     if (EStop::triggered()) {
+      ina226_uvlo_disable();
       Rails::shutdown_hard();
       critical_panic("EStop has been triggered!");
     }
 
+    if (uvlo_lockout) {
+      ina226_uvlo_disable();
+      Rails::shutdown_hard();
+      critical_panic("UVLO has been tripped!");
+    }
+
     // Rail status monitoring
 
-    // I2C operations are expensive, so we only run these at specific
-    // frequencies depending on the current state
-
-    // current and voltage are used for protection so they are always monitored
+    // I2C operations are expensive, so power is only gathered periodically
+    // (see the tick_freq block below). Current and voltage are protection
+    // inputs, so they are always monitored.
     system_current = INA226::read_current();
     system_voltage = INA226::read_bus_voltage();
 
-    // If we're in ACTIVE, check UVLO and over-current
+    // If we're in ACTIVE, check over-current and UVLO
     if (state == CORE1_STATE::ACTIVE) {
       // over-current (continuous)
       if (system_current > CURRENT_CONT_MAX) {
@@ -84,6 +151,7 @@ void core1_main() {
         }
 
         if (cont_overcurrent_counter >= CURRENT_CONT_SAMPLES) {
+          ina226_uvlo_disable();
           Rails::shutdown_hard();
           critical_panic("Continuous over-current limit tripped!");
         }
@@ -91,18 +159,21 @@ void core1_main() {
 
       // over-current (instantaneous)
       if (system_current > CURRENT_INST_MAX) {
+        ina226_uvlo_disable();
         Rails::shutdown_hard();
         critical_panic("Instantaneous over-current limit tripped!");
       }
+
       // UVLO
-      else if (system_voltage < VBATT_UVLO) {
+      // system_voltage returns 0.0 on an I2C read failure, so ignore those
+      if (system_voltage < VBATT_UVLO && system_voltage > 0.01) {
+        ina226_uvlo_disable();
         Rails::shutdown_hard();
         critical_panic("Battery UVLO tripped!");
       }
     }
 
-    // power is only used for logging
-    // this must come after the current and voltage reads to reduce time to kill
+    // power is only used for statistics, so gather it periodically
     if (tick_freq(stat_tick, 4)) {
       system_power = INA226::read_power();
 
@@ -137,6 +208,7 @@ void core1_main() {
           } else if (state == CORE1_STATE::ACTIVE) {
             // If we're ACTIVE, move to power down
             state = CORE1_STATE::POWER_DOWN;
+            ina226_uvlo_disable();
           }
         }
       }
@@ -154,6 +226,7 @@ void core1_main() {
       gpio_put(IND_SYSTEM_PIN, false);
       if (Rails::startup_sequence()) {
         state = CORE1_STATE::ACTIVE;
+        ina226_uvlo_enable();
       } else {
         // wait 1s to rate limit turn-on attempts
         EStop::sleep_safe_ms(1000);

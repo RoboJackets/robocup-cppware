@@ -110,6 +110,13 @@ static void hardware_gpio_init() {
   gpio_set_dir(OK_12V_PIN, GPIO_IN);
   gpio_disable_pulls(OK_12V_PIN);
 
+  // Interrupt lines
+  // no internal pulls: the INT lines are open-drain with external pull-ups,
+  // so the MCU must present a plain high-impedance input
+  gpio_init(INT_CURRENT_PIN);
+  gpio_set_dir(INT_CURRENT_PIN, GPIO_IN);
+  gpio_disable_pulls(INT_CURRENT_PIN);
+
   // Switches
   // no internal pulls: all switches have external pull-downs (100k) and are
   // active high
@@ -173,7 +180,7 @@ static void hardware_sensors_init() {
   // faster
   struct INA226::Config config = {.avg = INA226::Avg::Avg1,
                                   .vsh_ct = INA226::ConvTime::Us204,
-                                  .vbus_ct = INA226::ConvTime::Us332,
+                                  .vbus_ct = INA226::ConvTime::Us204,
                                   .mode = INA226::Mode::ShuntBusContinuous};
 
   INA226::set_config(config);

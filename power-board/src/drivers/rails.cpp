@@ -27,7 +27,9 @@ bool Rails::set_3_3V(bool enabled) {
 
   gpio_put(IND_3_3V_PIN, enabled);
   gpio_put(EN_3_3V_PIN, enabled);
-  printf("3.3V rail turned %s\n", enabled ? "on" : "off");
+  if (enabled) {
+    printf("3.3V rail turned on\n");
+  }
   return true;
 }
 
@@ -48,7 +50,9 @@ bool Rails::set_5V(bool enabled) {
 
   gpio_put(IND_5V_PIN, enabled);
   gpio_put(EN_5V_PIN, enabled);
-  printf("5V rail turned %s\n", enabled ? "on" : "off");
+  if (enabled) {
+    printf("5V rail turned on\n");
+  }
   return true;
 }
 
@@ -70,7 +74,6 @@ bool Rails::set_12V(bool enabled) {
 
   // if we're already on don't go through the startup sequence
   if (Rails::_12V_enabled && enabled) {
-    printf("12V rail: already on\n");
     return true;
   }
 
@@ -79,7 +82,6 @@ bool Rails::set_12V(bool enabled) {
     gpio_put(IND_12V_PIN, false);
     gpio_put(EN_12V_PIN, false);
     Rails::_12V_enabled = false;
-    printf("12V rail turned off\n");
     return true;
   }
 
@@ -124,7 +126,6 @@ bool Rails::set_VBATT(bool enabled) {
 
   // if we're already on don't go through the startup sequence
   if (Rails::_VBATT_enabled && enabled) {
-    printf("VBATT rail: already on\n");
     return true;
   }
 
@@ -138,7 +139,6 @@ bool Rails::set_VBATT(bool enabled) {
     gpio_put(IND_VBATT_PIN, false);
     gpio_put(EN_VBATT_PIN, false);
     Rails::_VBATT_enabled = false;
-    printf("VBATT rail turned off\n");
     return true;
   }
 
@@ -308,8 +308,6 @@ bool Rails::startup_sequence() {
 }
 
 void Rails::shutdown_soft() {
-  printf("Soft shutdown starting\n");
-
   // We assume that a graceful shutdown has already been
   // asked of the control board and completed
 
@@ -336,8 +334,6 @@ void Rails::shutdown_soft() {
 
   // Turn off the main load switch
   Rails::set_VBATT(false);
-
-  printf("Soft shutdown complete\n");
 }
 
 void Rails::shutdown_hard() {
@@ -345,14 +341,14 @@ void Rails::shutdown_hard() {
   // because we want to minimize time to VBATT off
 
   // Turn off the main load switch ASAP
-  Rails::set_VBATT(false);
+  gpio_put(IND_VBATT_PIN, false);
+  gpio_put(EN_VBATT_PIN, false);
+  Rails::_VBATT_enabled = false;
 
   // Turn everything else off right after
   Rails::set_12V(false);
   Rails::set_5V(false);
   Rails::set_3_3V(false);
-
-  printf("Hard shutdown complete\n");
 }
 
 bool Rails::is_UVLO(float voltage) { return voltage < VBATT_UVLO; }
